@@ -38,7 +38,13 @@ TOOLS_INFO = """
 6. search_row_in_sheet_by_keyword
    在 sheet 中搜索包含关键字的所有行
 
+7. advanced_group_by
+   高级分组统计，支持多字段分组和多种聚合函数
+   聚合函数：count, sum, mean, min, max, median, std
+   支持分页：offset, limit
+
 所有工具均支持 pandas 和 polars 两种数据处理引擎。
+所有工具均支持自定义表头行（header_row 参数）。
 """
 
 
@@ -89,6 +95,7 @@ def main():
     from uvx_excel_read_dbmod.tools.select_sheet_rows_by_title_where.tool import register_tool as register_select_sheet_rows_by_title_where
     from uvx_excel_read_dbmod.tools.group_by_sheet_title_get_count_and_values.tool import register_tool as register_group_by_sheet_title_get_count_and_values
     from uvx_excel_read_dbmod.tools.search_row_in_sheet_by_keyword.tool import register_tool as register_search_row_in_sheet_by_keyword
+    from uvx_excel_read_dbmod.tools.advanced_group_by.tool import register_tool as register_advanced_group_by
 
     # 创建 MCP 服务器实例
     from fastmcp import FastMCP
@@ -101,6 +108,7 @@ def main():
     register_select_sheet_rows_by_title_where(mcp)
     register_group_by_sheet_title_get_count_and_values(mcp)
     register_search_row_in_sheet_by_keyword(mcp)
+    register_advanced_group_by(mcp)
 
     mcp.run()
 

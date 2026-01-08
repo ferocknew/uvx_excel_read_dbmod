@@ -4,7 +4,8 @@ Excel 文件管理器 - 支持 pandas 和 polars 两种数据处理方式
 import pandas as pd
 import polars as pl
 from pathlib import Path
-from typing import Optional, Literal, Union
+from typing import Optional, Literal, Union, List
+from datetime import datetime
 
 
 class ExcelManager:
@@ -48,6 +49,60 @@ class ExcelManager:
         wb = openpyxl.load_workbook(self.file_path, read_only=True)
         return wb.sheetnames
 
+    def _parse_date_fields_pandas(self, df: pd.DataFrame, date_fields: list[str]) -> pd.DataFrame:
+        """
+        将指定字段转换为日期类型
+
+        Args:
+            df: pandas DataFrame
+            date_fields: 需要转换为日期的字段列表
+
+        Returns:
+            转换后的 DataFrame
+        """
+        if not date_fields:
+            return df
+
+        for field in date_fields:
+            if field in df.columns:
+                # 尝试多种日期格式
+                df[field] = pd.to_datetime(df[field], errors="coerce")
+
+        return df
+
+    def _parse_date_fields_polars(self, df: pl.DataFrame, date_fields: list[str]) -> pl.DataFrame:
+        """
+        将指定字段转换为日期类型
+
+        Args:
+            df: polars DataFrame
+            date_fields: 需要转换为日期的字段列表
+
+        Returns:
+            转换后的 DataFrame
+        """
+        if not date_fields:
+            return df
+
+        for field in date_fields:
+            if field in df.columns:
+                # polars 使用 try_strftime 转换
+                df = df.with_columns(
+                    pl.col(field).str.strptime(pl.Date, "%Y-%m-%d", strict=False)
+                        .fill_null(
+                            pl.col(field).str.strptime(pl.Date, "%Y/%m/%d", strict=False)
+                        )
+                        .fill_null(
+                            pl.col(field).str.strptime(pl.Date, "%Y-%m-%d %H:%M:%S", strict=False)
+                        )
+                        .fill_null(
+                            pl.col(field).str.strptime(pl.Date, "%Y/%m/%d %H:%M:%S", strict=False)
+                        )
+                        .alias(field)
+                )
+
+        return df
+
     def get_sheet_title(self, sheet_name: str) -> list[str]:
         """
         获取 sheet 的表头（字段名）
@@ -68,11 +123,14 @@ class ExcelManager:
         return df.columns.tolist()
 
     def _get_title_polars(self, sheet_name: str) -> list[str]:
-        df = pl.read_excel(self.file_path, sheet_name=sheet_name, n_rows=0, skip_rows_after_header=0)
-        # polars 需要跳过前面的行来指定 header 行
+        # Polars 需要特殊处理：先读取表头行
         if self.header_row > 0:
-            df = pl.read_excel(self.file_path, sheet_name=sheet_name, skip_rows=self.header_row, n_rows=0)
-        return df.columns
+            # 读取包含表头行的数据，然后提取列名
+            df = pl.read_excel(self.file_path, sheet_name=sheet_name, read_options={"skip_rows": self.header_row})
+            return df.columns
+        else:
+            df = pl.read_excel(self.file_path, sheet_name=sheet_name)
+            return df.columns
 
     def get_row_count(self, sheet_name: str) -> int:
         """
@@ -88,8 +146,9 @@ class ExcelManager:
             df = pd.read_excel(self.file_path, sheet_name=sheet_name, header=self.header_row, usecols=[0])
             return len(df)
         else:
+            # Polars 使用 read_options 来跳过行
             if self.header_row > 0:
-                df = pl.read_excel(self.file_path, sheet_name=sheet_name, skip_rows=self.header_row)
+                df = pl.read_excel(self.file_path, sheet_name=sheet_name, read_options={"skip_rows": self.header_row})
             else:
                 df = pl.read_excel(self.file_path, sheet_name=sheet_name)
             return len(df)
@@ -121,8 +180,9 @@ class ExcelManager:
         return {col: row[col] for col in df.columns}
 
     def _get_row_by_id_polars(self, sheet_name: str, row_id: int) -> dict:
+        # Polars 使用 read_options 来跳过行
         if self.header_row > 0:
-            df = pl.read_excel(self.file_path, sheet_name=sheet_name, skip_rows=self.header_row)
+            df = pl.read_excel(self.file_path, sheet_name=sheet_name, read_options={"skip_rows": self.header_row})
         else:
             df = pl.read_excel(self.file_path, sheet_name=sheet_name)
         if row_id > len(df):
@@ -134,7 +194,8 @@ class ExcelManager:
         self,
         sheet_name: str,
         conditions: list[dict],
-        match_type: Literal["exact", "contains", "regex", "gt", "lt", "gte", "lte", "in", "not_in"] = "exact"
+        match_type: Literal["exact", "contains", "regex", "gt", "lt", "gte", "lte", "in", "not_in"] = "exact",
+        date_fields: list[str] = None
     ) -> list[dict]:
         """
         根据多个条件查询数据
@@ -152,22 +213,31 @@ class ExcelManager:
                 - lte: 小于等于
                 - in: 在列表中
                 - not_in: 不在列表中
+            date_fields: 需要解析为日期的字段列表
 
         Returns:
             匹配的行数据列表
         """
+        if date_fields is None:
+            date_fields = []
+
         if self.engine == "pandas":
-            return self._query_by_conditions_pandas(sheet_name, conditions, match_type)
+            return self._query_by_conditions_pandas(sheet_name, conditions, match_type, date_fields)
         else:
-            return self._query_by_conditions_polars(sheet_name, conditions, match_type)
+            return self._query_by_conditions_polars(sheet_name, conditions, match_type, date_fields)
 
     def _query_by_conditions_pandas(
         self,
         sheet_name: str,
         conditions: list[dict],
-        match_type: str
+        match_type: str,
+        date_fields: list[str] = None
     ) -> list[dict]:
         df = pd.read_excel(self.file_path, sheet_name=sheet_name, header=self.header_row)
+
+        # 处理日期字段
+        if date_fields:
+            df = self._parse_date_fields_pandas(df, date_fields)
 
         mask = pd.Series([True] * len(df))
 
@@ -204,12 +274,18 @@ class ExcelManager:
         self,
         sheet_name: str,
         conditions: list[dict],
-        match_type: str
+        match_type: str,
+        date_fields: list[str] = None
     ) -> list[dict]:
+        # Polars 使用 read_options 来跳过行
         if self.header_row > 0:
-            df = pl.read_excel(self.file_path, sheet_name=sheet_name, skip_rows=self.header_row)
+            df = pl.read_excel(self.file_path, sheet_name=sheet_name, read_options={"skip_rows": self.header_row})
         else:
             df = pl.read_excel(self.file_path, sheet_name=sheet_name)
+
+        # 处理日期字段
+        if date_fields:
+            df = self._parse_date_fields_polars(df, date_fields)
 
         for condition in conditions:
             field = condition.get("field")
@@ -289,8 +365,9 @@ class ExcelManager:
         title: str,
         count_only: bool
     ) -> Union[dict, list[dict]]:
+        # Polars 使用 read_options 来跳过行
         if self.header_row > 0:
-            df = pl.read_excel(self.file_path, sheet_name=sheet_name, skip_rows=self.header_row)
+            df = pl.read_excel(self.file_path, sheet_name=sheet_name, read_options={"skip_rows": self.header_row})
         else:
             df = pl.read_excel(self.file_path, sheet_name=sheet_name)
 
@@ -359,8 +436,9 @@ class ExcelManager:
         keyword: str,
         case_sensitive: bool
     ) -> list[dict]:
+        # Polars 使用 read_options 来跳过行
         if self.header_row > 0:
-            df = pl.read_excel(self.file_path, sheet_name=sheet_name, skip_rows=self.header_row)
+            df = pl.read_excel(self.file_path, sheet_name=sheet_name, read_options={"skip_rows": self.header_row})
         else:
             df = pl.read_excel(self.file_path, sheet_name=sheet_name)
 
@@ -374,3 +452,194 @@ class ExcelManager:
         )
 
         return [{"_row_id": i + 1, **row} for i, row in enumerate(result.to_dicts())]
+
+    def advanced_group_by(
+        self,
+        sheet_name: str,
+        group_by_fields: list[str],
+        aggregations: dict,
+        offset: int = 0,
+        limit: int = None,
+        date_fields: list[str] = None
+    ) -> dict:
+        """
+        高级分组统计 - 支持多字段分组和多种聚合函数
+
+        Args:
+            sheet_name: sheet 名称
+            group_by_fields: 分组字段列表（支持多个字段）
+            aggregations: 聚合配置字典，格式：{字段名: [聚合函数列表]}
+                         聚合函数支持: count, sum, mean, min, max, median, std
+            offset: 跳过前 N 条结果，用于分页，默认 0
+            limit: 返回结果的最大数量，用于分页，默认 None（返回全部）
+            date_fields: 需要解析为日期的字段列表
+
+        Returns:
+            {
+                "sheet_name": str,
+                "group_by_fields": list[str],
+                "aggregations": dict,
+                "result_count": int,
+                "result": list[dict],
+                "offset": int,
+                "limit": int
+            }
+        """
+        if date_fields is None:
+            date_fields = []
+
+        if self.engine == "pandas":
+            return self._advanced_group_by_pandas(sheet_name, group_by_fields, aggregations, offset, limit, date_fields)
+        else:
+            return self._advanced_group_by_polars(sheet_name, group_by_fields, aggregations, offset, limit, date_fields)
+
+    def _advanced_group_by_pandas(
+        self,
+        sheet_name: str,
+        group_by_fields: list[str],
+        aggregations: dict,
+        offset: int = 0,
+        limit: int = None,
+        date_fields: list[str] = None
+    ) -> dict:
+        df = pd.read_excel(self.file_path, sheet_name=sheet_name, header=self.header_row)
+
+        # 处理日期字段
+        if date_fields:
+            df = self._parse_date_fields_pandas(df, date_fields)
+
+        # 验证分组字段
+        for field in group_by_fields:
+            if field not in df.columns:
+                raise ValueError(f"分组字段 '{field}' 不存在")
+
+        # 构建 agg 字典
+        agg_dict = {}
+        for field, funcs in aggregations.items():
+            if field not in df.columns:
+                raise ValueError(f"聚合字段 '{field}' 不存在")
+
+            agg_funcs = []
+            for func in funcs:
+                if func == "count":
+                    agg_funcs.append("count")
+                elif func == "sum":
+                    agg_funcs.append("sum")
+                elif func == "mean":
+                    agg_funcs.append("mean")
+                elif func == "min":
+                    agg_funcs.append("min")
+                elif func == "max":
+                    agg_funcs.append("max")
+                elif func == "median":
+                    agg_funcs.append("median")
+                elif func == "std":
+                    agg_funcs.append("std")
+                else:
+                    raise ValueError(f"不支持的聚合函数: {func}")
+
+            agg_dict[field] = agg_funcs
+
+        # 执行分组聚合
+        if not agg_dict:
+            # 如果没有聚合字段，只做分组计数
+            grouped = df.groupby(group_by_fields).size().reset_index(name="count")
+            result_data = grouped.to_dict(orient="records")
+        else:
+            grouped = df.groupby(group_by_fields).agg(agg_dict)
+            # 展平多级列名
+            grouped.columns = ["_".join(col).strip() for col in grouped.columns.values]
+            result_data = grouped.reset_index().to_dict(orient="records")
+
+        # 应用 offset 和 limit
+        total_count = len(result_data)
+        if offset > 0:
+            result_data = result_data[offset:]
+        if limit is not None:
+            result_data = result_data[:limit]
+
+        return {
+            "sheet_name": sheet_name,
+            "group_by_fields": group_by_fields,
+            "aggregations": aggregations,
+            "result_count": len(result_data),
+            "total_count": total_count,
+            "result": result_data,
+            "offset": offset,
+            "limit": limit
+        }
+
+    def _advanced_group_by_polars(
+        self,
+        sheet_name: str,
+        group_by_fields: list[str],
+        aggregations: dict,
+        offset: int = 0,
+        limit: int = None,
+        date_fields: list[str] = None
+    ) -> dict:
+        # Polars 使用 read_options 来跳过行
+        if self.header_row > 0:
+            df = pl.read_excel(self.file_path, sheet_name=sheet_name, read_options={"skip_rows": self.header_row})
+        else:
+            df = pl.read_excel(self.file_path, sheet_name=sheet_name)
+
+        # 处理日期字段
+        if date_fields:
+            df = self._parse_date_fields_polars(df, date_fields)
+
+        # 验证分组字段
+        for field in group_by_fields:
+            if field not in df.columns:
+                raise ValueError(f"分组字段 '{field}' 不存在")
+
+        # 构建聚合表达式
+        agg_exprs = []
+        for field, funcs in aggregations.items():
+            if field not in df.columns:
+                raise ValueError(f"聚合字段 '{field}' 不存在")
+
+            for func in funcs:
+                if func == "count":
+                    agg_exprs.append(pl.col(field).count().alias(f"{field}_count"))
+                elif func == "sum":
+                    agg_exprs.append(pl.col(field).sum().alias(f"{field}_sum"))
+                elif func == "mean":
+                    agg_exprs.append(pl.col(field).mean().alias(f"{field}_mean"))
+                elif func == "min":
+                    agg_exprs.append(pl.col(field).min().alias(f"{field}_min"))
+                elif func == "max":
+                    agg_exprs.append(pl.col(field).max().alias(f"{field}_max"))
+                elif func == "median":
+                    agg_exprs.append(pl.col(field).median().alias(f"{field}_median"))
+                elif func == "std":
+                    agg_exprs.append(pl.col(field).std().alias(f"{field}_std"))
+                else:
+                    raise ValueError(f"不支持的聚合函数: {func}")
+
+        # 执行分组聚合
+        if not agg_exprs:
+            # 如果没有聚合字段，只做分组计数
+            grouped = df.groupby(group_by_fields).agg(pl.len().alias("count"))
+        else:
+            grouped = df.groupby(group_by_fields).agg(agg_exprs)
+
+        # 应用 offset 和 limit
+        total_count = len(grouped)
+        if offset > 0:
+            grouped = grouped.slice(offset, len(grouped))
+        if limit is not None:
+            grouped = grouped.slice(0, limit)
+
+        result_data = grouped.to_dicts()
+
+        return {
+            "sheet_name": sheet_name,
+            "group_by_fields": group_by_fields,
+            "aggregations": aggregations,
+            "result_count": len(result_data),
+            "total_count": total_count,
+            "result": result_data,
+            "offset": offset,
+            "limit": limit
+        }

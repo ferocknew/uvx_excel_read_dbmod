@@ -2,6 +2,9 @@
 - python 3.12.12
 - fastmcp 2.14.2
 - pandas、polars
+- 单元测试用 unittest 
+- 测试用例在 tests 文件夹下
+- 目的是为了解决，读取Excel 会返回整个表信息，导致token 爆炸的问题，而用数据库的形式，可以让LLM 逐步进行数据分析，避免token 爆炸的问题。
 
 ### 技术方案
 - 是用 uv 管理和打包，.venv 为虚拟环境目录

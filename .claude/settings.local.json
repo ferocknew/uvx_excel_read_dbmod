@@ -18,7 +18,11 @@
       "mcp__excel-read-dbmod__search_row_in_sheet_by_keyword",
       "mcp__excel-read-dbmod__group_by_sheet_title_get_count_and_values",
       "Bash(uv build:*)",
-      "Bash(chmod:*)"
+      "Bash(chmod:*)",
+      "mcp__excel-read-dbmod__select_sheet_rows_by_title_where",
+      "Bash(uvx:*)",
+      "Bash(python -m pytest:*)",
+      "Bash(python:*)"
     ]
   }
 }

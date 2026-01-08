@@ -4,7 +4,7 @@ select_sheet_rows_by_title_where 工具 - 根据多个表头的条件获取 shee
 """
 from fastmcp import FastMCP
 from uvx_excel_read_dbmod.base_mod.excel_manager import ExcelManager
-from typing import Literal, List, Union
+from typing import Literal, List, Union, Optional
 
 
 def register_tool(mcp: FastMCP):
@@ -17,7 +17,8 @@ def register_tool(mcp: FastMCP):
         conditions: List[dict],
         match_type: Literal["exact", "contains", "regex", "gt", "lt", "gte", "lte", "in", "not_in"] = "exact",
         engine: Literal["pandas", "polars"] = "pandas",
-        header_row: int = 0
+        header_row: int = 0,
+        date_fields: Optional[List[str]] = None
     ) -> dict:
         """
         根据多个表头的条件获取 sheet 中的行数据
@@ -41,6 +42,8 @@ def register_tool(mcp: FastMCP):
             match_type: 匹配类型，默认 "exact"
             engine: 数据处理引擎，"pandas" 或 "polars"，默认 "pandas"
             header_row: 表头所在的行号（从 0 开始），默认 0
+            date_fields: 需要解析为日期的字段列表，用于正确的日期比较
+                       例如: ["日期", "创建时间"]
 
         Returns:
             包含匹配行数据的字典：
@@ -50,10 +53,18 @@ def register_tool(mcp: FastMCP):
                 "row_count": 匹配的行数,
                 "data": [{"字段名": "值", ...}, ...]
             }
+
+        Example:
+            # 查询日期大于等于 2025-01-01 的记录
+            select_sheet_rows_by_title_where(
+                conditions=[{"field": "日期", "value": "2025-01-01"}],
+                match_type="gte",
+                date_fields=["日期"]
+            )
         """
         try:
             manager = ExcelManager(file_path, engine=engine, header_row=header_row)
-            data = manager.query_by_conditions(sheet_name, conditions, match_type)
+            data = manager.query_by_conditions(sheet_name, conditions, match_type, date_fields)
 
             return {
                 "sheet_name": sheet_name,
