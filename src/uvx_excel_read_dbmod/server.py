@@ -43,6 +43,10 @@ TOOLS_INFO = """
    聚合函数：count, sum, mean, min, max, median, std
    支持分页：offset, limit
 
+8. query_by_sql
+   使用 SQL 语句查询 sheet 数据（仅支持 polars 引擎）
+   支持完整 SQL 语法：SELECT, WHERE, GROUP BY, ORDER BY, HAVING, LIMIT 等
+
 所有工具均支持 pandas 和 polars 两种数据处理引擎。
 所有工具均支持自定义表头行（header_row 参数）。
 """
@@ -96,6 +100,7 @@ def main():
     from uvx_excel_read_dbmod.tools.group_by_sheet_title_get_count_and_values.tool import register_tool as register_group_by_sheet_title_get_count_and_values
     from uvx_excel_read_dbmod.tools.search_row_in_sheet_by_keyword.tool import register_tool as register_search_row_in_sheet_by_keyword
     from uvx_excel_read_dbmod.tools.advanced_group_by.tool import register_tool as register_advanced_group_by
+    from uvx_excel_read_dbmod.tools.query_by_sql.tool import register_tool as register_query_by_sql
 
     # 创建 MCP 服务器实例
     from fastmcp import FastMCP
@@ -109,6 +114,7 @@ def main():
     register_group_by_sheet_title_get_count_and_values(mcp)
     register_search_row_in_sheet_by_keyword(mcp)
     register_advanced_group_by(mcp)
+    register_query_by_sql(mcp)
 
     mcp.run()
 

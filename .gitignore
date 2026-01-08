@@ -27,3 +27,10 @@ ENV/
 # macOS
 .DS_Store
 /test/
+
+# 敏感测试数据
+tests/*.xlsx
+tests/*.xls
+
+# Python 锁定文件（可能包含私服地址）
+uv.lock

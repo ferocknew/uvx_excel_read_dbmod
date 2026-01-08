@@ -36,7 +36,10 @@ class TestExcelManager(unittest.TestCase):
     def test_02_date_field_conversion(self):
         """测试日期字段转换"""
         import pandas as pd
-        manager = ExcelManager(str(self.test_file), engine="pandas", header_row=1)
+        from uvx_excel_read_dbmod.base_mod.pandas import PandasEngine
+
+        # 使用 PandasEngine 直接测试
+        engine = PandasEngine(str(self.test_file), header_row=1)
 
         # 读取数据
         df = pd.read_excel(str(self.test_file), sheet_name=self.sheet_name, header=1)
@@ -45,7 +48,7 @@ class TestExcelManager(unittest.TestCase):
         print(f"  转换前日期列类型: {df['日期'].dtype}")
 
         # 测试日期字段转换
-        df_converted = manager._parse_date_fields_pandas(df, ["日期"])
+        df_converted = engine.parse_date_fields(df, ["日期"])
 
         # 验证转换后
         print(f"  转换后日期列类型: {df_converted['日期'].dtype}")

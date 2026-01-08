@@ -26,3 +26,4 @@
 - select_sheet_rows_by_title_where 根据多个表头的条件(可以完全匹配、模糊匹配、正则匹配、大于小于、区间、包含、不包含) 获取 sheet 的某行数据
 - group_by_sheet_title_get_count_and_values 对某个表头进行分组，统计内容、行数
 - search_row_in_sheet_by_keyword 在某个sheet 中搜索某个关键字
+- query_by_sql 使用 SQL 语句查询 sheet 数据，支持完整的 SQL 语法（SELECT、WHERE、GROUP BY、ORDER BY、HAVING、LIMIT 等），使用 polars SQLContext 实现
