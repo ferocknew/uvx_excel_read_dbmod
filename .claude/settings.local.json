@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(tree:*)",
+      "mcp__memory__create_entities",
+      "mcp__memory__create_relations",
+      "Bash(bash:*)",
+      "Bash(source:*)",
+      "Bash(uv run python:*)",
+      "Bash(curl:*)",
+      "mcp__memory__add_observations"
+    ]
+  }
+}
