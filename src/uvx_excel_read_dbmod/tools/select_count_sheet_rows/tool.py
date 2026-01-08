@@ -2,7 +2,7 @@
 select_count_sheet_rows 工具 - 获取 sheet 的行数
 """
 from fastmcp import FastMCP
-from src.base_mod.excel_manager import ExcelManager
+from uvx_excel_read_dbmod.base_mod.excel_manager import ExcelManager
 from typing import Literal
 
 
@@ -13,7 +13,8 @@ def register_tool(mcp: FastMCP):
     def select_count_sheet_rows(
         file_path: str,
         sheet_name: str,
-        engine: Literal["pandas", "polars"] = "pandas"
+        engine: Literal["pandas", "polars"] = "pandas",
+        header_row: int = 0
     ) -> dict:
         """
         获取指定 sheet 的行数
@@ -22,6 +23,7 @@ def register_tool(mcp: FastMCP):
             file_path: Excel 文件路径
             sheet_name: sheet 名称
             engine: 数据处理引擎，"pandas" 或 "polars"，默认 "pandas"
+            header_row: 表头所在的行号（从 0 开始），默认 0
 
         Returns:
             包含行数的字典：
@@ -31,7 +33,7 @@ def register_tool(mcp: FastMCP):
             }
         """
         try:
-            manager = ExcelManager(file_path, engine=engine)
+            manager = ExcelManager(file_path, engine=engine, header_row=header_row)
             row_count = manager.get_row_count(sheet_name)
 
             return {

@@ -21,7 +21,7 @@ path = "VERSION"
 pattern = "(?P<version>.+)"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src"]
+packages = ["src/uvx_excel_read_dbmod"]
 
 [project.scripts]
-uvx-excel-read-dbmod = "uvx_excel_read_dbmod:main"
+uvx-excel-read-dbmod = "uvx_excel_read_dbmod.server:main"

@@ -8,7 +8,7 @@ from pathlib import Path
 
 # 读取版本号
 def get_version():
-    version_file = Path(__file__).parent.parent / "VERSION"
+    version_file = Path(__file__).parent.parent.parent / "VERSION"
     if version_file.exists():
         return version_file.read_text().strip()
     return "0.1.0"
@@ -59,9 +59,9 @@ def print_help():
   - 支持 pandas 和 polars 两种数据处理引擎
 {TOOLS_INFO}
 用法:
-  python -m src                    # 启动 MCP 服务器
-  python -m src --help            # 显示此帮助信息
-  python -m src --version         # 显示版本信息
+  uvx-excel-read-dbmod                # 启动 MCP 服务器
+  uvx-excel-read-dbmod --help         # 显示此帮助信息
+  uvx-excel-read-dbmod --version      # 显示版本信息
 """)
 
 
@@ -82,17 +82,13 @@ def main():
         print(f"uvx-excel-read-dbmod v{VERSION}")
         sys.exit(0)
 
-    # 添加项目根目录到 Python 路径
-    project_root = Path(__file__).parent.parent
-    sys.path.insert(0, str(project_root))
-
     # 导入工具注册模块
-    from tools.get_sheet_list.tool import register_tool as register_get_sheet_list
-    from tools.select_count_sheet_rows.tool import register_tool as register_select_count_sheet_rows
-    from tools.select_sheet_rows_by_id.tool import register_tool as register_select_sheet_rows_by_id
-    from tools.select_sheet_rows_by_title_where.tool import register_tool as register_select_sheet_rows_by_title_where
-    from tools.group_by_sheet_title_get_count_and_values.tool import register_tool as register_group_by_sheet_title_get_count_and_values
-    from tools.search_row_in_sheet_by_keyword.tool import register_tool as register_search_row_in_sheet_by_keyword
+    from uvx_excel_read_dbmod.tools.get_sheet_list.tool import register_tool as register_get_sheet_list
+    from uvx_excel_read_dbmod.tools.select_count_sheet_rows.tool import register_tool as register_select_count_sheet_rows
+    from uvx_excel_read_dbmod.tools.select_sheet_rows_by_id.tool import register_tool as register_select_sheet_rows_by_id
+    from uvx_excel_read_dbmod.tools.select_sheet_rows_by_title_where.tool import register_tool as register_select_sheet_rows_by_title_where
+    from uvx_excel_read_dbmod.tools.group_by_sheet_title_get_count_and_values.tool import register_tool as register_group_by_sheet_title_get_count_and_values
+    from uvx_excel_read_dbmod.tools.search_row_in_sheet_by_keyword.tool import register_tool as register_search_row_in_sheet_by_keyword
 
     # 创建 MCP 服务器实例
     from fastmcp import FastMCP

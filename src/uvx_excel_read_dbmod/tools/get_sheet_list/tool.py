@@ -2,7 +2,7 @@
 get_sheet_list 工具 - 获取所有 sheet 列表、名称
 """
 from fastmcp import FastMCP
-from src.base_mod.excel_manager import ExcelManager
+from uvx_excel_read_dbmod.base_mod.excel_manager import ExcelManager
 from typing import Literal
 
 

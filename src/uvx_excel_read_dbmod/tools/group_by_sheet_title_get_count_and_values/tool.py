@@ -2,7 +2,7 @@
 group_by_sheet_title_get_count_and_values 工具 - 对某个表头进行分组，统计内容、行数
 """
 from fastmcp import FastMCP
-from src.base_mod.excel_manager import ExcelManager
+from uvx_excel_read_dbmod.base_mod.excel_manager import ExcelManager
 from typing import Literal
 
 
@@ -15,7 +15,8 @@ def register_tool(mcp: FastMCP):
         sheet_name: str,
         title: str,
         count_only: bool = False,
-        engine: Literal["pandas", "polars"] = "pandas"
+        engine: Literal["pandas", "polars"] = "pandas",
+        header_row: int = 0
     ) -> dict:
         """
         对某个表头进行分组统计
@@ -27,6 +28,7 @@ def register_tool(mcp: FastMCP):
             count_only: 是否只返回计数，如果为 True 则返回 {值: 计数} 格式
                         如果为 False 则返回 [{"value": 值, "count": 计数}, ...] 格式
             engine: 数据处理引擎，"pandas" 或 "polars"，默认 "pandas"
+            header_row: 表头所在的行号（从 0 开始），默认 0
 
         Returns:
             包含分组统计结果的字典：
@@ -46,7 +48,7 @@ def register_tool(mcp: FastMCP):
             }
         """
         try:
-            manager = ExcelManager(file_path, engine=engine)
+            manager = ExcelManager(file_path, engine=engine, header_row=header_row)
             result = manager.group_by_title(sheet_name, title, count_only)
 
             if count_only:

@@ -8,7 +8,17 @@
       "Bash(source:*)",
       "Bash(uv run python:*)",
       "Bash(curl:*)",
-      "mcp__memory__add_observations"
+      "mcp__memory__add_observations",
+      "Bash(mv:*)",
+      "Bash(./build_and_publish_uv.sh:*)",
+      "Bash(uvx --index-url https://nexus3.m.6do.me:4000/repository/pypi-group/simple --from uvx-excel-read-dbmod==0.1.4 uvx-excel-read-dbmod:*)",
+      "mcp__excel-read-dbmod__get_sheet_list",
+      "mcp__excel-read-dbmod__select_count_sheet_rows",
+      "mcp__excel-read-dbmod__select_sheet_rows_by_id",
+      "mcp__excel-read-dbmod__search_row_in_sheet_by_keyword",
+      "mcp__excel-read-dbmod__group_by_sheet_title_get_count_and_values",
+      "Bash(uv build:*)",
+      "Bash(chmod:*)"
     ]
   }
 }

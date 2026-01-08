@@ -2,7 +2,7 @@
 select_sheet_rows_by_id 工具 - 获取 sheet 的某一行数据
 """
 from fastmcp import FastMCP
-from src.base_mod.excel_manager import ExcelManager
+from uvx_excel_read_dbmod.base_mod.excel_manager import ExcelManager
 from typing import Literal
 
 
@@ -14,7 +14,8 @@ def register_tool(mcp: FastMCP):
         file_path: str,
         sheet_name: str,
         row_id: int,
-        engine: Literal["pandas", "polars"] = "pandas"
+        engine: Literal["pandas", "polars"] = "pandas",
+        header_row: int = 0
     ) -> dict:
         """
         根据 ID（行号）获取 sheet 中的某一行数据
@@ -24,6 +25,7 @@ def register_tool(mcp: FastMCP):
             sheet_name: sheet 名称
             row_id: 行号（从 1 开始，0 为表头）
             engine: 数据处理引擎，"pandas" 或 "polars"，默认 "pandas"
+            header_row: 表头所在的行号（从 0 开始），默认 0
 
         Returns:
             包含行数据的字典：
@@ -33,7 +35,7 @@ def register_tool(mcp: FastMCP):
             }
         """
         try:
-            manager = ExcelManager(file_path, engine=engine)
+            manager = ExcelManager(file_path, engine=engine, header_row=header_row)
             data = manager.get_row_by_id(sheet_name, row_id)
 
             return {

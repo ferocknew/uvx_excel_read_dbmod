@@ -3,7 +3,7 @@ select_sheet_rows_by_title_where 工具 - 根据多个表头的条件获取 shee
 支持完全匹配、模糊匹配、正则匹配、大于小于、区间、包含、不包含
 """
 from fastmcp import FastMCP
-from src.base_mod.excel_manager import ExcelManager
+from uvx_excel_read_dbmod.base_mod.excel_manager import ExcelManager
 from typing import Literal, List, Union
 
 
@@ -16,7 +16,8 @@ def register_tool(mcp: FastMCP):
         sheet_name: str,
         conditions: List[dict],
         match_type: Literal["exact", "contains", "regex", "gt", "lt", "gte", "lte", "in", "not_in"] = "exact",
-        engine: Literal["pandas", "polars"] = "pandas"
+        engine: Literal["pandas", "polars"] = "pandas",
+        header_row: int = 0
     ) -> dict:
         """
         根据多个表头的条件获取 sheet 中的行数据
@@ -39,6 +40,7 @@ def register_tool(mcp: FastMCP):
                        例如: [{"field": "姓名", "value": "张三"}, {"field": "年龄", "value": 25}]
             match_type: 匹配类型，默认 "exact"
             engine: 数据处理引擎，"pandas" 或 "polars"，默认 "pandas"
+            header_row: 表头所在的行号（从 0 开始），默认 0
 
         Returns:
             包含匹配行数据的字典：
@@ -50,7 +52,7 @@ def register_tool(mcp: FastMCP):
             }
         """
         try:
-            manager = ExcelManager(file_path, engine=engine)
+            manager = ExcelManager(file_path, engine=engine, header_row=header_row)
             data = manager.query_by_conditions(sheet_name, conditions, match_type)
 
             return {

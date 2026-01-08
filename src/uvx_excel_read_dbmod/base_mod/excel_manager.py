@@ -10,19 +10,26 @@ from typing import Optional, Literal, Union
 class ExcelManager:
     """Excel 文件管理器，提供统一的访问接口"""
 
-    def __init__(self, file_path: str, engine: Literal["pandas", "polars"] = "pandas"):
+    def __init__(
+        self,
+        file_path: str,
+        engine: Literal["pandas", "polars"] = "pandas",
+        header_row: int = 0
+    ):
         """
         初始化 Excel 管理器
 
         Args:
             file_path: Excel 文件路径
             engine: 数据处理引擎，支持 "pandas" 或 "polars"
+            header_row: 表头所在的行号（从 0 开始），默认 0
         """
         self.file_path = Path(file_path)
         if not self.file_path.exists():
             raise FileNotFoundError(f"文件不存在: {file_path}")
 
         self.engine = engine
+        self.header_row = header_row
         self._sheet_names: Optional[list[str]] = None
 
     def get_sheet_names(self) -> list[str]:
@@ -57,11 +64,14 @@ class ExcelManager:
             return self._get_title_polars(sheet_name)
 
     def _get_title_pandas(self, sheet_name: str) -> list[str]:
-        df = pd.read_excel(self.file_path, sheet_name=sheet_name, nrows=0)
+        df = pd.read_excel(self.file_path, sheet_name=sheet_name, header=self.header_row, nrows=0)
         return df.columns.tolist()
 
     def _get_title_polars(self, sheet_name: str) -> list[str]:
-        df = pl.read_excel(self.file_path, sheet_name=sheet_name, n_rows=0)
+        df = pl.read_excel(self.file_path, sheet_name=sheet_name, n_rows=0, skip_rows_after_header=0)
+        # polars 需要跳过前面的行来指定 header 行
+        if self.header_row > 0:
+            df = pl.read_excel(self.file_path, sheet_name=sheet_name, skip_rows=self.header_row, n_rows=0)
         return df.columns
 
     def get_row_count(self, sheet_name: str) -> int:
@@ -75,10 +85,13 @@ class ExcelManager:
             行数
         """
         if self.engine == "pandas":
-            df = pd.read_excel(self.file_path, sheet_name=sheet_name, usecols=[0])
+            df = pd.read_excel(self.file_path, sheet_name=sheet_name, header=self.header_row, usecols=[0])
             return len(df)
         else:
-            df = pl.read_excel(self.file_path, sheet_name=sheet_name)
+            if self.header_row > 0:
+                df = pl.read_excel(self.file_path, sheet_name=sheet_name, skip_rows=self.header_row)
+            else:
+                df = pl.read_excel(self.file_path, sheet_name=sheet_name)
             return len(df)
 
     def get_row_by_id(self, sheet_name: str, row_id: int) -> dict:
@@ -101,14 +114,17 @@ class ExcelManager:
             return self._get_row_by_id_polars(sheet_name, row_id)
 
     def _get_row_by_id_pandas(self, sheet_name: str, row_id: int) -> dict:
-        df = pd.read_excel(self.file_path, sheet_name=sheet_name)
+        df = pd.read_excel(self.file_path, sheet_name=sheet_name, header=self.header_row)
         if row_id > len(df):
             raise ValueError(f"行号 {row_id} 超出范围，总行数: {len(df)}")
         row = df.iloc[row_id - 1]
         return {col: row[col] for col in df.columns}
 
     def _get_row_by_id_polars(self, sheet_name: str, row_id: int) -> dict:
-        df = pl.read_excel(self.file_path, sheet_name=sheet_name)
+        if self.header_row > 0:
+            df = pl.read_excel(self.file_path, sheet_name=sheet_name, skip_rows=self.header_row)
+        else:
+            df = pl.read_excel(self.file_path, sheet_name=sheet_name)
         if row_id > len(df):
             raise ValueError(f"行号 {row_id} 超出范围，总行数: {len(df)}")
         row = df.row(row_id - 1)
@@ -151,7 +167,7 @@ class ExcelManager:
         conditions: list[dict],
         match_type: str
     ) -> list[dict]:
-        df = pd.read_excel(self.file_path, sheet_name=sheet_name)
+        df = pd.read_excel(self.file_path, sheet_name=sheet_name, header=self.header_row)
 
         mask = pd.Series([True] * len(df))
 
@@ -190,7 +206,10 @@ class ExcelManager:
         conditions: list[dict],
         match_type: str
     ) -> list[dict]:
-        df = pl.read_excel(self.file_path, sheet_name=sheet_name)
+        if self.header_row > 0:
+            df = pl.read_excel(self.file_path, sheet_name=sheet_name, skip_rows=self.header_row)
+        else:
+            df = pl.read_excel(self.file_path, sheet_name=sheet_name)
 
         for condition in conditions:
             field = condition.get("field")
@@ -249,7 +268,7 @@ class ExcelManager:
         title: str,
         count_only: bool
     ) -> Union[dict, list[dict]]:
-        df = pd.read_excel(self.file_path, sheet_name=sheet_name)
+        df = pd.read_excel(self.file_path, sheet_name=sheet_name, header=self.header_row)
 
         if title not in df.columns:
             raise ValueError(f"字段 '{title}' 不存在")
@@ -270,7 +289,10 @@ class ExcelManager:
         title: str,
         count_only: bool
     ) -> Union[dict, list[dict]]:
-        df = pl.read_excel(self.file_path, sheet_name=sheet_name)
+        if self.header_row > 0:
+            df = pl.read_excel(self.file_path, sheet_name=sheet_name, skip_rows=self.header_row)
+        else:
+            df = pl.read_excel(self.file_path, sheet_name=sheet_name)
 
         if title not in df.columns:
             raise ValueError(f"字段 '{title}' 不存在")
@@ -314,7 +336,7 @@ class ExcelManager:
         keyword: str,
         case_sensitive: bool
     ) -> list[dict]:
-        df = pd.read_excel(self.file_path, sheet_name=sheet_name)
+        df = pd.read_excel(self.file_path, sheet_name=sheet_name, header=self.header_row)
 
         mask = pd.Series([False] * len(df))
         for col in df.columns:
@@ -337,7 +359,10 @@ class ExcelManager:
         keyword: str,
         case_sensitive: bool
     ) -> list[dict]:
-        df = pl.read_excel(self.file_path, sheet_name=sheet_name)
+        if self.header_row > 0:
+            df = pl.read_excel(self.file_path, sheet_name=sheet_name, skip_rows=self.header_row)
+        else:
+            df = pl.read_excel(self.file_path, sheet_name=sheet_name)
 
         if case_sensitive:
             pattern = keyword
